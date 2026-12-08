@@ -109,7 +109,13 @@ function auth(login = false) {
       }
     }
     sessionStorage.setItem('rover-profile', id);
-    go('dashboard');
+    await refresh();
+    if (!active) await startModule(0);
+    else if (active.phase === 'repeat') await startModule(active.m, true);
+    else if (active.phase === 'passed') {
+      if (active.m === modules.length - 1) go('complete');
+      else await startModule(active.m + 1);
+    } else go(`module/${active.m + 1}`);
   };
 }
 
@@ -229,13 +235,50 @@ function dashboard() {
   });
 }
 
-function quiz() {
+let typeGen = 0;
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function typeText(el, text, ms, gen, pause) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.classList.add('typing');
+  return new Promise((resolve) => {
+    if (reduce || gen !== typeGen) {
+      if (gen === typeGen) el.textContent = text;
+      el.classList.remove('typing');
+      resolve();
+      return;
+    }
+    let i = 0;
+    const step = () => {
+      if (gen !== typeGen) {
+        el.classList.remove('typing');
+        resolve();
+        return;
+      }
+      i += 1;
+      el.textContent = text.slice(0, i);
+      if (i < text.length) setTimeout(step, ms);
+      else {
+        el.classList.remove('typing');
+        resolve();
+      }
+    };
+    el.textContent = '';
+    setTimeout(step, pause);
+  });
+}
+
+async function quiz() {
   pane();
   screen.className = '';
   const { phase, questions } = active;
   const answers = phase === 'pre' ? active.answers : active.after;
   const index = answers.length;
   const item = questions[index];
+  const gen = ++typeGen;
 
   const bankRow = banks[active.m][index];
   const explain = item.explain || bankRow[4];
@@ -248,21 +291,31 @@ function quiz() {
     <h2>Question ${index + 1} of 10</h2>
     <progress max="10" value="${index}"></progress>
     <h3></h3>
-    <div class="answers"></div>
+    <div class="answers" hidden></div>
     ${coachMarkup(explain, answerNote)}
-    <p class="quiz-note">Choose one answer to save it and continue. Use Explain or Show answer any time.</p>`;
+    <p class="quiz-note">The question types in first. Choices appear one by one after it. Explain and Show answer are ready any time.</p>`;
 
-  screen.querySelector('h3').textContent = item.q;
-  item.choices.forEach((choice, i) =>
-    screen.querySelector('.answers').append(
-      btn(choice, async () => {
-        await mutate((a) => answer(a, phase, index, i));
-        if (phase !== active.phase) go('dashboard');
-        else route();
-      })
-    )
-  );
   bindCoach(screen);
+  const heading = screen.querySelector('h3');
+  const box = screen.querySelector('.answers');
+  await typeText(heading, item.q, 26, gen, 280);
+  if (gen !== typeGen || !box.isConnected) return;
+
+  box.hidden = false;
+  for (let i = 0; i < item.choices.length; i++) {
+    if (gen !== typeGen || !box.isConnected) return;
+    const choice = item.choices[i];
+    const button = btn('', async () => {
+      await mutate((a) => answer(a, phase, index, i));
+      if (phase !== active.phase) go('dashboard');
+      else route();
+    });
+    button.classList.add('arrive');
+    box.append(button);
+    await typeText(button, choice, 16, gen, i === 0 ? 160 : 40);
+    if (gen !== typeGen) return;
+    await wait(70);
+  }
 }
 
 async function route() {
