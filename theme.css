@@ -458,26 +458,10 @@ summary {
   font-size: 0.92rem;
 }
 
-.primer {
-  max-width: 680px;
-  margin: 8px 0 22px;
-  padding: 16px 18px 8px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
-.primer-label {
-  margin: 0 0 10px;
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.primer-line {
-  margin: 0 0 10px;
+.read {
+  max-width: 640px;
+  font-size: 1.12rem;
+  line-height: 1.55;
   color: var(--ink);
 }
 
@@ -540,7 +524,6 @@ form input { display: block; }
 }
 
 h3.typing::after,
-.primer-line.typing::after,
 .answers button.typing::after {
   content: "▍";
   margin-left: 2px;

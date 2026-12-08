@@ -271,21 +271,68 @@ function typeText(el, text, ms, gen, pause) {
   });
 }
 
-const primers = [
+const briefs = [
   [
-    'An LLM reads your message and writes a reply.',
-    'It splits text into small pieces called tokens.',
-    'A prompt is the instruction you send to the model.',
-    'Temperature changes how creative the reply is.',
-    'The context window is how much text the model can hold.',
+    {
+      title: 'What an LLM does',
+      body: 'A large language model reads the message you send and writes a reply. It does not look up one stored answer. It continues from the words it was given.',
+    },
+    {
+      title: 'Tokens',
+      body: 'The model splits text into small pieces called tokens. “Hello world” is more than one token. Token counts decide how much of the chat the model can see.',
+    },
+    {
+      title: 'Prompts',
+      body: 'A prompt is the instruction or question you send. A clear prompt tells the model what to do. A vague prompt leaves the reply open.',
+    },
+    {
+      title: 'Temperature and context',
+      body: 'Temperature changes how varied the reply is. Higher is more creative. The context window is how much text — prompt plus earlier messages — the model can hold at once.',
+    },
   ],
   [
-    'Every chat message spends tokens.',
-    'A counter remembers the tokens already used.',
-    'New tokens are added onto that running total.',
-    'If the total passes the context limit, the reply no longer fits.',
+    {
+      title: 'Messages spend tokens',
+      body: 'Every message in a chat uses tokens. The prompt uses some. The reply uses more. The model has to count both.',
+    },
+    {
+      title: 'A running total',
+      body: 'A counter remembers tokens already used. The next message starts from that total. It does not start again from zero unless you reset it.',
+    },
+    {
+      title: 'Adding new tokens',
+      body: 'When a new message arrives, add its tokens to the current total. used = 100, then used += 50, leaves used at 150.',
+    },
+    {
+      title: 'The context limit',
+      body: 'The context limit is the maximum the model can hold. If the running total plus the next reply goes past that limit, the message no longer fits.',
+    },
   ],
 ];
+
+function briefStep() {
+  const steps = briefs[active.m];
+  const n = active.brief || 0;
+  const step = steps[n];
+  pane();
+  screen.className = '';
+  screen.innerHTML = `<small>${modules[active.m]} · READ ${n + 1} OF ${steps.length}</small>
+    <h2></h2>
+    <p class="read"></p>
+    <p class="quiz-note">Read this page. Then continue to the next one. Questions start after these ${steps.length}.</p>`;
+  const title = screen.querySelector('h2');
+  const body = screen.querySelector('.read');
+  title.textContent = step.title;
+  body.textContent = step.body;
+  screen.append(
+    btn(n === steps.length - 1 ? 'Start questions' : 'Next', async () => {
+      await mutate((a) => {
+        a.brief = n + 1;
+      });
+      route();
+    }, true)
+  );
+}
 
 async function quiz() {
   pane();
@@ -293,6 +340,10 @@ async function quiz() {
   const { phase, questions } = active;
   const answers = phase === 'pre' ? active.answers : active.after;
   const index = answers.length;
+  if (index === 0 && (active.brief || 0) < briefs[active.m].length) {
+    briefStep();
+    return;
+  }
   const item = questions[index];
   const gen = ++typeGen;
 
@@ -300,40 +351,21 @@ async function quiz() {
   const explain = item.explain || bankRow[4];
   const answerNote =
     item.answerNote || bankRow[5] || `Answer: ${item.choices[item.key]}`;
-  const primer = index === 0 ? primers[active.m] : [];
 
   screen.innerHTML = `<small>${modules[active.m]} · ${
     phase === 'pre' ? 'DIAGNOSTIC' : 'REASSESSMENT'
   }</small>
-    <section class="primer" id="primer" ${primer.length ? '' : 'hidden'}>
-      <p class="primer-label">A few LLM basics</p>
-    </section>
-    <div id="quiz-body" ${primer.length ? 'hidden' : ''}>
-      <h2>Question ${index + 1} of 10</h2>
-      <progress max="10" value="${index}"></progress>
-      <h3></h3>
-      <div class="answers" hidden></div>
-      ${coachMarkup(explain, answerNote)}
-      <p class="quiz-note">The question types in first. Choices appear one by one after it. Explain and Show answer are ready any time.</p>
-    </div>`;
+    <h2>Question ${index + 1} of 10</h2>
+    <progress max="10" value="${index}"></progress>
+    <h3></h3>
+    <div class="answers" hidden></div>
+    ${coachMarkup(explain, answerNote)}
+    <p class="quiz-note">The question types in first. Choices appear one by one after it. Explain and Show answer are ready any time.</p>`;
 
   bindCoach(screen);
-  const primerBox = $('primer');
-  for (let n = 0; n < primer.length; n++) {
-    if (gen !== typeGen || !primerBox.isConnected) return;
-    const line = document.createElement('p');
-    line.className = 'primer-line';
-    primerBox.append(line);
-    await typeText(line, primer[n], 22, gen, n === 0 ? 200 : 120);
-    await wait(180);
-  }
-  if (gen !== typeGen) return;
-
-  const body = $('quiz-body');
-  body.hidden = false;
   const heading = screen.querySelector('h3');
   const box = screen.querySelector('.answers');
-  await typeText(heading, item.q, 26, gen, primer.length ? 420 : 280);
+  await typeText(heading, item.q, 26, gen, 280);
   if (gen !== typeGen || !box.isConnected) return;
 
   box.hidden = false;
