@@ -271,6 +271,22 @@ function typeText(el, text, ms, gen, pause) {
   });
 }
 
+const primers = [
+  [
+    'An LLM reads your message and writes a reply.',
+    'It splits text into small pieces called tokens.',
+    'A prompt is the instruction you send to the model.',
+    'Temperature changes how creative the reply is.',
+    'The context window is how much text the model can hold.',
+  ],
+  [
+    'Every chat message spends tokens.',
+    'A counter remembers the tokens already used.',
+    'New tokens are added onto that running total.',
+    'If the total passes the context limit, the reply no longer fits.',
+  ],
+];
+
 async function quiz() {
   pane();
   screen.className = '';
@@ -284,21 +300,40 @@ async function quiz() {
   const explain = item.explain || bankRow[4];
   const answerNote =
     item.answerNote || bankRow[5] || `Answer: ${item.choices[item.key]}`;
+  const primer = index === 0 ? primers[active.m] : [];
 
   screen.innerHTML = `<small>${modules[active.m]} · ${
     phase === 'pre' ? 'DIAGNOSTIC' : 'REASSESSMENT'
   }</small>
-    <h2>Question ${index + 1} of 10</h2>
-    <progress max="10" value="${index}"></progress>
-    <h3></h3>
-    <div class="answers" hidden></div>
-    ${coachMarkup(explain, answerNote)}
-    <p class="quiz-note">The question types in first. Choices appear one by one after it. Explain and Show answer are ready any time.</p>`;
+    <section class="primer" id="primer" ${primer.length ? '' : 'hidden'}>
+      <p class="primer-label">A few LLM basics</p>
+    </section>
+    <div id="quiz-body" ${primer.length ? 'hidden' : ''}>
+      <h2>Question ${index + 1} of 10</h2>
+      <progress max="10" value="${index}"></progress>
+      <h3></h3>
+      <div class="answers" hidden></div>
+      ${coachMarkup(explain, answerNote)}
+      <p class="quiz-note">The question types in first. Choices appear one by one after it. Explain and Show answer are ready any time.</p>
+    </div>`;
 
   bindCoach(screen);
+  const primerBox = $('primer');
+  for (let n = 0; n < primer.length; n++) {
+    if (gen !== typeGen || !primerBox.isConnected) return;
+    const line = document.createElement('p');
+    line.className = 'primer-line';
+    primerBox.append(line);
+    await typeText(line, primer[n], 22, gen, n === 0 ? 200 : 120);
+    await wait(180);
+  }
+  if (gen !== typeGen) return;
+
+  const body = $('quiz-body');
+  body.hidden = false;
   const heading = screen.querySelector('h3');
   const box = screen.querySelector('.answers');
-  await typeText(heading, item.q, 26, gen, 280);
+  await typeText(heading, item.q, 26, gen, primer.length ? 420 : 280);
   if (gen !== typeGen || !box.isConnected) return;
 
   box.hidden = false;
