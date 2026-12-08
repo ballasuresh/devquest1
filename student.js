@@ -1,0 +1,325 @@
+/** Auth, dashboard, quiz UI, and hash routing */
+
+let student;
+let active;
+let currentTask;
+
+const layout = document.querySelector('.layout');
+const hero = document.querySelector('.hero');
+const screen = $('student');
+
+const session = () => sessionStorage.getItem('rover-profile');
+
+const action = (a) =>
+  ({
+    pre: 'Continue diagnostic',
+    learn: 'Continue module',
+    post: 'Take reassessment',
+    repeat: 'Repeat module',
+    passed: a?.m === modules.length - 1 ? 'View course completion' : 'Start next module',
+  })[a?.phase] || 'Start diagnostic';
+
+function btn(label, fn, primary = false) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  if (primary) b.className = 'primary';
+  b.onclick = fn;
+  return b;
+}
+
+async function refresh() {
+  const id = session();
+  student = id ? await profile(id) : null;
+  active = student && latest(student);
+}
+
+async function mutate(fn) {
+  const id = session();
+  const token = active?.id;
+  if (!id) return;
+  student = await profile(id, (p) => {
+    const a = p && latest(p);
+    if (a && a.id === token) fn(a);
+    return p;
+  });
+  active = student && latest(student);
+}
+
+function pane(learn = false) {
+  layout.hidden = hero.hidden = !learn;
+  screen.hidden = learn;
+  $('account').hidden = !student;
+  $('xp').hidden = !learn;
+}
+
+function go(hash) {
+  if (location.hash === `#${hash}`) route();
+  else location.hash = hash;
+}
+
+function auth(login = false) {
+  pane();
+  screen.className = '';
+  screen.innerHTML = `<div class="auth-shell">
+      <div class="auth-copy">
+        <small>DEVQUEST AI · LLM LAB</small>
+        <h1>${login ? 'Welcome back' : 'Join Lyra in the LLM Lab'}</h1>
+        <p>Create a student profile on this browser. Quiz answers and mission progress stay on this device — no cloud account needed.</p>
+        <form>
+          <label>Student name<input required maxlength="40" autocomplete="username" id="handle"></label>
+          <label>Passphrase (8 or more characters)<input required minlength="8" type="password" autocomplete="${
+            login ? 'current-password' : 'new-password'
+          }" id="pw"></label>
+          <button class="primary" type="submit">${login ? 'Sign in' : 'Register'}</button>
+        </form>
+        <p role="status" id="notice"></p>
+        <div id="auth-switch"></div>
+      </div>
+      <div class="auth-visual">
+        <img src="assets/scene0.jpg" alt="Lyra in the LLM Lab">
+        <span>Lyra · LLM Lab</span>
+      </div>
+    </div>`;
+
+  $('auth-switch').append(
+    btn(login ? 'Create a profile' : 'Already registered? Sign in', () => auth(!login))
+  );
+
+  screen.querySelector('form').onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $('handle').value.trim();
+    const id = name.toLowerCase();
+    const password = $('pw').value;
+    if (!id) return;
+
+    let p = await profile(id);
+    if (login) {
+      if (!p || (await fingerprint(password, p.salt)) !== p.hash) {
+        $('notice').textContent = 'Check your student name and passphrase.';
+        return;
+      }
+    } else {
+      const salt = crypto.randomUUID();
+      const hash = await fingerprint(password, salt);
+      p = await profile(id, (existing) => existing || { id, name, salt, hash, history: [] });
+      if (p.salt !== salt) {
+        $('notice').textContent = 'That student name already exists. Sign in or choose another.';
+        return;
+      }
+    }
+    sessionStorage.setItem('rover-profile', id);
+    go('dashboard');
+  };
+}
+
+function historyView() {
+  let html = '<h2>Student marks</h2>';
+  if (!student.history.length) {
+    return `${html}<p>Your first diagnostic score will appear here.</p>`;
+  }
+
+  return (
+    html +
+    student.history
+      .map((a, i) => {
+        const attemptNo = student.history.slice(0, i + 1).filter((b) => b.m === a.m).length;
+        const score = (x) => (x === null ? 'Pending' : `${x}/10 · ${band(x)}`);
+        return `<section class="record">
+          <small>${modules[a.m]} · Attempt ${attemptNo}</small>
+          <div class="scores">
+            <div>Before <b>${score(a.pre)}</b><progress max="10" value="${a.pre ?? 0}"></progress></div>
+            <div>After <b>${score(a.post)}</b>${
+              a.post === null ? '' : `<progress max="10" value="${a.post}"></progress>`
+            }</div>
+          </div>
+          <p>Change: ${
+            a.post === null ? 'Pending' : `${a.post > a.pre ? '+' : ''}${a.post - a.pre} marks`
+          } · Path: ${a.pre === null ? 'Pending' : pathName[band(a.pre)]}</p>
+          <strong>${
+            {
+              pre: 'Diagnostic in progress',
+              learn: 'Learning in progress',
+              post: 'Reassessment pending',
+              repeat: 'Repeat module',
+              passed: 'Module passed',
+            }[a.phase]
+          }</strong>
+        </section>`;
+      })
+      .join('')
+  );
+}
+
+async function startModule(m, repeat = false) {
+  const id = session();
+  const token = active?.id;
+  student = await profile(id, (p) => {
+    if (p && latest(p)?.id === token) begin(p, m, repeat);
+    return p;
+  });
+  active = latest(student);
+  go(`module/${active.m + 1}`);
+}
+
+function nextAction() {
+  if (!active) return startModule(0);
+  if (active.phase === 'repeat') return startModule(active.m, true);
+  if (active.phase === 'passed') {
+    return active.m === modules.length - 1 ? go('complete') : startModule(active.m + 1);
+  }
+  go(`module/${active.m + 1}`);
+}
+
+function dashboard() {
+  pane();
+  screen.className = '';
+  screen.innerHTML = `<small>STUDENT DASHBOARD</small>
+    <div class="dashboard-hero">
+      <div>
+        <h1>Your learning trail</h1>
+        <p id="greeting"></p>
+      </div>
+      <div class="blurb">
+        <img src="assets/scene5.jpg" alt="Lyra chatting in the lab" loading="lazy">
+        <small>LIVE LAB</small>
+        <h3>Train with Lyra</h3>
+        <p>Prompts, tokens, temperature and context — hands-on in the LLM Lab.</p>
+      </div>
+    </div>
+    <div class="modulegrid"></div>
+    ${historyView()}`;
+
+  $('greeting').textContent = `Welcome, ${student.name}. Help Lyra learn how language models work.`;
+
+  modules.forEach((name, i) => {
+    const card = document.createElement('section');
+    card.className = 'record';
+    const completed = student.history.some((a) => a.m === i && a.phase === 'passed');
+    const available = i === 0 || student.history.some((a) => a.m === i - 1 && a.phase === 'passed');
+    const blurb = [
+      'Prompts, tokens, temperature and context windows — tuned as live model settings.',
+      'Track token usage and API costs with running totals.',
+    ][i];
+
+    card.innerHTML = `<small>MODULE 0${i + 1}</small><h3>${name}</h3><p>${blurb}</p>`;
+
+    if (completed) {
+      card.append(document.createTextNode(''));
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = '✓ Complete';
+      card.append(badge);
+      if (i === modules.length - 1) {
+        card.append(btn('View course completion', () => go('complete')));
+      }
+    } else if (available) {
+      card.append(
+        btn(
+          active?.m === i ? action(active) : active ? 'Start next module' : 'Start diagnostic',
+          nextAction,
+          true
+        )
+      );
+    } else {
+      card.append(document.createTextNode('Locked · Finish Prompt Basics first'));
+    }
+
+    screen.querySelector('.modulegrid').append(card);
+  });
+}
+
+function quiz() {
+  pane();
+  screen.className = '';
+  const { phase, questions } = active;
+  const answers = phase === 'pre' ? active.answers : active.after;
+  const index = answers.length;
+  const item = questions[index];
+
+  const bankRow = banks[active.m][index];
+  const explain = item.explain || bankRow[4];
+  const answerNote =
+    item.answerNote || bankRow[5] || `Answer: ${item.choices[item.key]}`;
+
+  screen.innerHTML = `<small>${modules[active.m]} · ${
+    phase === 'pre' ? 'DIAGNOSTIC' : 'REASSESSMENT'
+  }</small>
+    <h2>Question ${index + 1} of 10</h2>
+    <progress max="10" value="${index}"></progress>
+    <h3></h3>
+    <div class="answers"></div>
+    ${coachMarkup(explain, answerNote)}
+    <p class="quiz-note">Choose one answer to save it and continue. Use Explain or Show answer any time.</p>`;
+
+  screen.querySelector('h3').textContent = item.q;
+  item.choices.forEach((choice, i) =>
+    screen.querySelector('.answers').append(
+      btn(choice, async () => {
+        await mutate((a) => answer(a, phase, index, i));
+        if (phase !== active.phase) go('dashboard');
+        else route();
+      })
+    )
+  );
+  bindCoach(screen);
+}
+
+async function route() {
+  await refresh();
+  if (!student) {
+    auth();
+    return;
+  }
+
+  const dest = location.hash.slice(1);
+
+  if (dest === 'complete' && active?.phase === 'passed' && active.m === modules.length - 1) {
+    pane();
+    screen.className = '';
+    screen.innerHTML = `<small>COURSE COMPLETE</small>
+      <h1>Lyra is ready to chat.</h1>
+      <p>You finished both LLM Lab modules. You know how prompts, tokens and context limits work.</p>
+      ${historyView()}`;
+    return;
+  }
+
+  if (
+    !active ||
+    dest !== `module/${active.m + 1}` ||
+    ['repeat', 'passed'].includes(active.phase)
+  ) {
+    dashboard();
+    return;
+  }
+
+  if (active.phase !== 'learn') {
+    quiz();
+    return;
+  }
+
+  pane(true);
+  done = active.done;
+  step = done;
+  goal = active.goal;
+  drafts = active.drafts;
+
+  $('mission-tag').textContent = `MODULE 0${active.m + 1} · ${modules[active.m].toUpperCase()}`;
+  $('mission-title').textContent = active.m ? 'Token Budget' : 'Token Detective';
+  $('mission-blurb').textContent = active.m
+    ? 'Every chat costs tokens. Help Lyra track usage and stay inside her context window.'
+    : 'Lyra the chatbot is learning to talk. Help her store tokens, limits and model settings so she can answer her first prompt.';
+
+  render();
+  $('start').onclick = () => openStep(active.done);
+}
+
+$('dash').onclick = () => go('dashboard');
+$('signout').onclick = () => {
+  sessionStorage.removeItem('rover-profile');
+  student = active = null;
+  go('dashboard');
+};
+
+window.addEventListener('hashchange', route);
+route();

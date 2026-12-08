@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DevQuest AI · LLM Lab</title>
+  <meta name="description" content="Learn how LLMs work — prompts, tokens, temperature, and context windows — with Lyra in a premium interactive lab.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    const themeQuery = matchMedia('(prefers-color-scheme: dark)');
+    let themeChoice = 'system';
+    try { themeChoice = localStorage.getItem('devquest-theme') || 'system'; } catch {}
+    if (!['light', 'dark', 'system'].includes(themeChoice)) themeChoice = 'system';
+    function applyTheme() {
+      document.documentElement.dataset.theme =
+        themeChoice === 'system' ? (themeQuery.matches ? 'dark' : 'light') : themeChoice;
+    }
+    applyTheme();
+    themeQuery.addEventListener('change', applyTheme);
+  </script>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <a class="skip" href="#work">Skip to mission</a>
+
+  <header>
+    <span class="brand"><span class="mark" aria-hidden="true"></span> DevQuest AI</span>
+    <div class="tools">
+      <span id="account" hidden>
+        <button type="button" id="dash">Dashboard</button>
+        <button type="button" id="signout">Sign out</button>
+      </span>
+      <span id="xp" class="xp" hidden></span>
+      <label class="theme">Theme
+        <select id="theme" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <article id="student" aria-live="polite"></article>
+
+    <section class="hero" hidden>
+      <div class="intro">
+        <small id="mission-tag">MODULE 01 · PROMPT BASICS</small>
+        <h1 id="mission-title">Token Detective</h1>
+        <p id="mission-blurb">Lyra the chatbot is learning to talk. Help her store tokens, limits and model settings so she can answer her first prompt.</p>
+        <button type="button" class="primary" id="start">Start mission</button>
+      </div>
+      <div class="art">
+        <img src="assets/scene0.jpg" alt="Lyra greeting you inside the LLM Lab">
+        <canvas id="sky" width="320" height="200" hidden></canvas>
+        <span class="caption">Lyra · LLM Lab</span>
+      </div>
+    </section>
+
+    <div class="layout" hidden>
+      <aside>
+        <small>MISSION LOG</small>
+        <h2>Your trail</h2>
+        <label id="count" for="bar"></label>
+        <progress id="bar" max="7" value="0"></progress>
+        <nav id="nav" aria-label="Mission stages"></nav>
+      </aside>
+      <article id="work" tabindex="-1"></article>
+    </div>
+  </main>
+
+  <footer>DevQuest AI · LLM Lab · Progress stays on this device</footer>
+
+  <script>
+    const picker = document.getElementById('theme');
+    picker.value = themeChoice;
+    picker.onchange = () => {
+      themeChoice = picker.value;
+      applyTheme();
+      try { localStorage.setItem('devquest-theme', themeChoice); } catch {}
+    };
+  </script>
+  <script src="course.js"></script>
+  <script src="game.js"></script>
+  <script src="student.js"></script>
+</body>
+</html>
