@@ -271,62 +271,85 @@ function typeText(el, text, ms, gen, pause) {
   });
 }
 
+const briefVersion = 2;
+
 const briefs = [
   [
     {
       title: 'What an LLM does',
-      body: 'A large language model reads the message you send and writes a reply. It does not look up one stored answer. It continues from the words it was given.',
+      body: 'A large language model is trained on huge amounts of text. You send a message. It predicts a useful reply, one piece at a time. It is not opening a fixed answer key.',
+      example: 'You ask “What is a token?” The model writes an explanation. That sentence was generated for you. It was not copied from one stored page.',
+      remember: 'The model writes a reply. It does not look up one saved answer.',
     },
     {
       title: 'Tokens',
-      body: 'The model splits text into small pieces called tokens. “Hello world” is more than one token. Token counts decide how much of the chat the model can see.',
+      body: 'Before reading, the model cuts text into tokens. A token is usually a word or part of a word. The model counts tokens, not whole sentences.',
+      example: '“Hello world” becomes two tokens: Hello · world. A longer prompt costs more tokens.',
+      remember: 'More text means more tokens.',
     },
     {
       title: 'Prompts',
-      body: 'A prompt is the instruction or question you send. A clear prompt tells the model what to do. A vague prompt leaves the reply open.',
+      body: 'The prompt is the instruction you send. The model only knows that message and what is already in the chat. A precise prompt gets a precise reply.',
+      example: '“Tell me about AI” is vague. “Explain tokens in two sentences for a beginner” names the topic, the length, and the reader.',
+      remember: 'The prompt is the job you give the model.',
     },
     {
       title: 'Temperature and context',
-      body: 'Temperature changes how varied the reply is. Higher is more creative. The context window is how much text — prompt plus earlier messages — the model can hold at once.',
+      body: 'Temperature controls how bold the wording is. Low temperature stays with the most likely reply. High temperature tries more unusual wording. The context window is how much text the model can consider at once: your prompt plus earlier messages.',
+      example: 'Temperature 0.2 keeps a steady definition. Temperature 1.0 may phrase the same idea in a more surprising way. A very long chat can fill the window, and the oldest lines drop out of view.',
+      remember: 'Temperature changes style. The context window limits memory.',
     },
   ],
   [
     {
-      title: 'Messages spend tokens',
-      body: 'Every message in a chat uses tokens. The prompt uses some. The reply uses more. The model has to count both.',
+      title: 'Every message spends tokens',
+      body: 'A chat is not free for the model. Your prompt uses tokens. The reply uses more. Both counts belong in the same conversation.',
+      example: 'A 30-token prompt and a 70-token reply cost 100 tokens together.',
+      remember: 'Count the prompt and the reply.',
     },
     {
-      title: 'A running total',
-      body: 'A counter remembers tokens already used. The next message starts from that total. It does not start again from zero unless you reset it.',
+      title: 'Keep a running total',
+      body: 'A counter remembers tokens already used. The next message starts from that number. It goes back to zero only when a new chat starts.',
+      example: 'After the first reply, used is 100. The next prompt adds to 100. It does not start over.',
+      remember: 'Start from the current total.',
     },
     {
-      title: 'Adding new tokens',
-      body: 'When a new message arrives, add its tokens to the current total. used = 100, then used += 50, leaves used at 150.',
+      title: 'Add the new tokens',
+      body: 'When another message arrives, add its tokens to the stored total. Replacing the total would forget everything that came before.',
+      example: 'used = 100, then used += 50, leaves used at 150. used = 50 would throw away the first 100.',
+      remember: 'Add to the total. Do not replace it.',
     },
     {
-      title: 'The context limit',
-      body: 'The context limit is the maximum the model can hold. If the running total plus the next reply goes past that limit, the message no longer fits.',
+      title: 'Stop before the limit',
+      body: 'The context limit is the most text the model can hold. If the running total plus the next reply goes past that limit, the message does not fit. The limit does not grow by itself.',
+      example: 'Limit 4000. Already used 3900. A 200-token reply needs 4100, so it goes over.',
+      remember: 'Check the total before you send more.',
     },
   ],
 ];
 
 function briefStep() {
   const steps = briefs[active.m];
-  const n = active.brief || 0;
+  const n = active.briefVer === briefVersion ? active.brief || 0 : 0;
   const step = steps[n];
   pane();
-  screen.className = '';
-  screen.innerHTML = `<small>${modules[active.m]} · READ ${n + 1} OF ${steps.length}</small>
+  screen.className = 'lesson';
+  screen.innerHTML = `<small>${modules[active.m]} · LESSON ${n + 1} OF ${steps.length}</small>
+    <p class="lesson-progress" aria-hidden="true">${steps
+      .map((_, i) => `<span class="${i === n ? 'now' : i < n ? 'done' : ''}"></span>`)
+      .join('')}</p>
     <h2></h2>
     <p class="read"></p>
-    <p class="quiz-note">Read this page. Then continue to the next one. Questions start after these ${steps.length}.</p>`;
-  const title = screen.querySelector('h2');
-  const body = screen.querySelector('.read');
-  title.textContent = step.title;
-  body.textContent = step.body;
+    <p class="lesson-example"></p>
+    <p class="lesson-remember"></p>`;
+  screen.querySelector('h2').textContent = step.title;
+  screen.querySelector('.read').textContent = step.body;
+  screen.querySelector('.lesson-example').textContent = step.example;
+  screen.querySelector('.lesson-remember').textContent = step.remember;
   screen.append(
     btn(n === steps.length - 1 ? 'Start questions' : 'Next', async () => {
       await mutate((a) => {
+        a.briefVer = briefVersion;
         a.brief = n + 1;
       });
       route();
@@ -336,11 +359,13 @@ function briefStep() {
 
 async function quiz() {
   pane();
-  screen.className = '';
+  screen.className = 'quiz';
   const { phase, questions } = active;
   const answers = phase === 'pre' ? active.answers : active.after;
   const index = answers.length;
-  if (index === 0 && (active.brief || 0) < briefs[active.m].length) {
+  const lessonDone =
+    active.briefVer === briefVersion && (active.brief || 0) >= briefs[active.m].length;
+  if (index === 0 && !lessonDone) {
     briefStep();
     return;
   }

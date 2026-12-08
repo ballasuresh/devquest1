@@ -465,6 +465,53 @@ summary {
   color: var(--ink);
 }
 
+.lesson-progress {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.lesson-progress span {
+  width: 36px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.lesson-progress .done { background: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.lesson-progress .now { background: var(--accent); }
+
+.lesson-example,
+.lesson-remember {
+  max-width: 640px;
+  margin: 0 0 14px;
+  padding: 16px 18px 16px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.lesson-remember {
+  background: color-mix(in srgb, var(--accent) 10%, var(--soft));
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+
+.lesson-example::before,
+.lesson-remember::before {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.lesson-example::before { content: "Example"; }
+.lesson-remember::before { content: "Remember"; }
+
 footer {
   padding: 10px 0 30px;
   font-size: 0.9rem;
@@ -521,6 +568,14 @@ form input { display: block; }
   text-align: left;
   font-family: var(--mono);
   font-size: 0.95rem;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--card-solid);
+}
+
+.answers button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--card-solid));
 }
 
 h3.typing::after,
@@ -546,11 +601,41 @@ form input {
   padding: 12px 13px;
 }
 
+.tools button {
+  background: transparent;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-weight: 650;
+}
+
 .tools,
 header { flex-wrap: wrap; }
 
 #student h1 { max-width: none; }
 #student h2 { margin-top: 18px; }
+
+#student.lesson,
+#student.quiz {
+  max-width: 860px;
+}
+
+#student.lesson h2,
+#student.quiz h2 { margin-top: 4px; }
+
+#student.quiz h3 {
+  max-width: 36ch;
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+#student.quiz progress {
+  height: 6px;
+  margin-bottom: 22px;
+}
+
+aside { position: sticky; top: 96px; }
 #scaffold button,
 #application button { margin: 4px; }
 
@@ -669,6 +754,11 @@ header { flex-wrap: wrap; }
   color: #eef4f7;
 }
 
+footer {
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+
 @media (max-width: 860px) {
   header,
   main,
@@ -687,7 +777,10 @@ header { flex-wrap: wrap; }
     grid-template-columns: 1fr;
   }
 
-  .layout aside { order: 2; }
+  .layout aside {
+    order: 2;
+    position: static;
+  }
 
   .art,
   .auth-visual {
