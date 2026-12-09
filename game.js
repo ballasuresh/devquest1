@@ -141,7 +141,7 @@ function updateProgress() {
 }
 
 function render() {
-  updateProgress();
+ updateProgress();
   if (active.m === 1 && step < 4) {
     counterStage();
     return;
@@ -248,9 +248,9 @@ print(top_k)</pre>`;
         $('predictions').hidden = true;
         $('update').hidden = false;
         message('Use messages = messages + 2 or messages += 2.');
-      };
-      $('predictions').append(button);
-    }
+   };
+   $('predictions').append(button);
+  }
     $('board').onclick = () => {
       if (!/^\s*messages\s*(?:=\s*messages\s*\+|\+=)\s*2\s*$/.test($('increment').value)) {
         message('Add two to the current value of messages.');
@@ -528,7 +528,7 @@ function adaptiveTask() {
       if (a.phase === 'learn' && a.done >= i) a.drafts[i] = v;
     });
     $('application').hidden = true;
-    $('next').classList.add('hide');
+ $('next').classList.add('hide');
     message('');
   };
 
